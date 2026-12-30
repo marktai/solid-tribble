@@ -1,5 +1,7 @@
 # Emberfall
 
+See [CONTEXT.md](CONTEXT.md) for implemented features, engine choices, verification and remaining work.
+
 Browser-based co-op roguelite for one to four players. A single Node.js process serves the game and its authoritative WebSocket rooms over the same TCP port. No GPU, database or separate web server is needed for local play.
 
 ## Run with Docker
