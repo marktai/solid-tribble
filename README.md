@@ -1,10 +1,37 @@
 # Emberfall
 
-See [CONTEXT.md](CONTEXT.md) for implemented features, engine choices, verification and remaining work.
+**[Play the new build](https://emberfall.marktai.com/next/)** · [Original live build](https://emberfall.marktai.com/). Choose **Host co-op**, then **Invite**, and share the generated URL before pressing **Ready**. Keep `/next/` in preview invites. The two builds use separate servers and cannot join each other's runs. Each browser needs WebGL 2. The game is public; the invite URL is not an account or an access-control system.
 
-Browser-based co-op roguelite for one to four players. A single Node.js process serves the game and its authoritative WebSocket rooms over the same TCP port. No GPU, database or separate web server is needed for local play.
+## Godot 4.5.1 (current)
 
-## Run with Docker
+Open `godot/project.godot` in Godot 4.5.1, or run these commands from the repo root with `godot` on PATH:
+
+```sh
+godot --path godot
+godot --headless --path godot -s simulate.gd
+godot --headless --path godot -s check_network.gd -- --campaign
+godot --headless --path godot -- --server
+```
+
+For local co-op, leave the last command running and start a client in each of two other terminals: `godot --path godot -- --room=demo`. This uses loopback port 9101. Run the simulation and server separately; the simulation exits on completion. To connect a native client to the preview, append `--url=wss://emberfall.marktai.com/next/play` after `--room=demo`.
+
+Install the matching Godot export templates, then build both the single-threaded Web client and Linux x86-64 dedicated server:
+
+```sh
+./deploy/build.sh
+docker build -f deploy/Dockerfile -t emberfall-godot:local dist/runtime
+./deploy/run.sh emberfall-godot:local
+```
+
+Set `GODOT` to the absolute editor executable if needed. The container only runs the simulation; it publishes WebSocket port 9101 on `127.0.0.1:18764`. Serve `dist/web/` over HTTP(S), with `/play` upgraded and forwarded to that port. See [deployment context](deploy/CONTEXT.md) before changing production. The root `Dockerfile` is **not** the Godot deployment.
+
+See [CONTEXT.md](CONTEXT.md) for features and remaining work, [godot/CONTEXT.md](godot/CONTEXT.md) for code structure and [NETWORK.md](NETWORK.md) for the network performance audit.
+
+## Original JavaScript prototype (reference only)
+
+The following commands, root-level JavaScript files, Node.js Dockerfile and macOS launcher run the earlier Canvas prototype. It is independent of the Godot build and uses a different network protocol.
+
+### Run the prototype with Docker
 
 From the repository root on a machine with Docker running:
 
@@ -28,7 +55,7 @@ docker start emberfall
 
 To update, rebuild the image, run `docker rm -f emberfall`, and repeat the run command. All rooms and runs are in memory: **restarting or replacing the container ends active games.** No volume is required. If port 8080 is busy, change only the host port, e.g. `-p 127.0.0.1:8085:8080`.
 
-## Run directly with Node.js
+### Run directly with Node.js
 
 Use Node.js 22+ and npm. In a POSIX shell:
 
@@ -39,7 +66,7 @@ npm start
 
 The default address is `http://127.0.0.1:8080/`. Set `HOST` and `PORT` to change it, e.g. `HOST=192.168.1.20 PORT=8080 npm start`. Stop with Ctrl+C.
 
-## Hosting behind HTTPS
+### Hosting the prototype behind HTTPS
 
 For a private playtest on a Linux host, run Docker with the loopback mapping above. Restrict access to trusted players via a VPN or an authenticated proxy. The game has no built-in user accounts; room links are not an access-control system. Do not expose port 8080 to the internet.
 
@@ -53,9 +80,9 @@ game.example.com {
 
 This example handles forwarding, not authentication. Keep the original `Host` and `Origin` headers and allow WebSocket upgrades on all paths, not only `/`. If the page loads but rooms fail, check that the browser receives a `101` upgrade and that the public host matches the browser origin. Keep all players in a room on the same process.
 
-## Playing offline
+## Gameplay
 
-Open `index.html` in a browser for offline play. No install, network, or build required. `Emberfall.html` is the same game bundled for sharing; rebuild with `node bundle.js` after editing.
+For offline Godot play, run the project in the editor. The legacy prototype also supports opening `index.html` directly; `node bundle.js` creates the standalone JavaScript build only.
 
 Pick Ranger, Mage, Warden or Druid and choose zero to three bots. Three bots fill the missing roles. Click **AI off** during combat to switch on autopilot, including automatic picks after three seconds. Click again to take control. A fallen hero returns next encounter if someone survives. A wipe ends the run.
 
@@ -63,9 +90,20 @@ Nine stages span three regions. Survive two minutes of increasing pressure, then
 
 Before each stage, vote for a connected node on the seeded map. You may stay in your lane or shift one lane. Human votes only; the most votes wins, then party order breaks ties. After 25 seconds non-votes abstain; if nobody votes, take the middle lane. Hollow adds healing, Vault adds treasure, Quarry grants max health, Spire and Rift grant damage, and Shrine saves the party from one wipe. Health and damage bonuses earned at one minute persist for the run.
 
-Approach a purple chest to open it. The reward lands beside it in a gold ring. Walk over the drop to claim it once for the party. Any living player can collect it, but AI teammates cannot. Unclaimed drops remain until the stage ends. On the minimap, purple squares mark chests, pale gold dots mark drops, gold marks you, mint marks allies and red marks enemies.
+Approach a purple chest to open it, then walk over the drop to equip it. Gear belongs to the collector, stacks across stages and resets on a new run. Check **Menu → Inventory** for stack counts and effects. Common, uncommon and legendary gear have 65%, 30% and 5% odds. If someone is down, there is a 30% chance of a party revive instead. A spare revive turns into a Phoenix Egg. AI heroes split up, give humans within 185 units priority, and leave player-opened drops alone for at least five seconds.
 
-Stages start with three chests (five in Vault). New chests appear randomly across the arena every 15 seconds (10 in Vault), away from players, hazards and other loot. Each kill subtracts half a second, down to a six-second interval. Unopened chests accumulate without a count limit. Blitz boosts party basic attack speed by 50% for ten seconds; extra pickups extend the duration.
+Stages start with three chests (five in Vault). New chests appear randomly across the arena every 15 seconds (10 in Vault), away from players, hazards and other loot. Each kill subtracts half a second, down to a six-second interval. Unopened chests accumulate without a count limit.
+
+The server rolls the signature effect once per basic attack, not per target. Rolling or blocking does not prime an attack. Gear and talents can modify these base stats.
+
+| Hero | Starting HP | Damage per hit | Signature effect |
+| --- | ---: | ---: | --- |
+| Ranger | 95 | 14 | 25% Pierce: extra damage and up to three targets |
+| Mage | 80 | 25 | 25% Sunburst: area explosion and burn |
+| Warden | 155 | 29 | 30% Slam: full circle with bonus reach and damage |
+| Druid | 115 | 12 | 50% Bounce: seek a second nearby target |
+
+Watch for locked sniper and charger lanes, stay inside Bell rings, flank Bastions, and prioritize Menders. Bombers can explode on death and Broods split into Skitters.
 
 Pick one personal upgrade after each non-final clear. Every draft offers a class talent while any remain. After stage 2 a group can choose a team burst. Every living hero (at least two) must land a direct hit within the same three seconds; bursts recharge for 12 seconds. After stages 3 and 6 the party leader chooses an extra blessing. Both blessings stay active. Open Menu to review your picks.
 
@@ -79,7 +117,7 @@ Gold numbers show damage to enemies; red minus signs show enemy damage to the pa
 - Warden is melee. Sweep the hammer through a 150° arc with left click, or hold F (Fire on touch) to swing automatically when enemies come within reach. Armor reduces incoming damage by 25%, rounded to whole HP. Aegis protects nearby allies and damages surrounding enemies.
 - Druid’s Wild bloom heals the caster and allies near the target, and roots non-boss foes. Aim it into a crowd before casting a fire wall.
 
-## Trusted LAN playtest
+## Legacy JavaScript LAN playtest
 
 On Mac, run `./Play.command` from Terminal with Node installed. It binds to a private Wi-Fi or Ethernet address, prints a fresh room invite and opens it for the host. Share the printed URL with up to three friends on the same network before clicking Ready. Allow incoming connections for Node if macOS asks. Keep Terminal open. If you have multiple network adapters and the wrong one is selected, use the manual instructions below.
 
@@ -87,7 +125,7 @@ For manual setup use the Node.js or Docker commands above. The room starts when 
 
 Rooms live in memory. Reopen in the same tab within 30 seconds to resume; after that an AI takes over during a run. No public hosting or account authentication is included. Keep the HTTP server on a trusted network. Stop with Ctrl+C.
 
-## Implementation
+## Legacy JavaScript implementation
 
 `game.js` runs a fixed 60 Hz simulation locally and on the authoritative Node server. `client.js` samples input at 60 Hz, renders with `requestAnimationFrame`, and replays up to 24 unacknowledged commands for movement, dash and cast previews. `server.js` sends WebSocket snapshots at 30 Hz during combat and 10 Hz between fights. `art.js` draws the arena and pixel sprites.
 

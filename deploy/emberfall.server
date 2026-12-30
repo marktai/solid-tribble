@@ -1,0 +1,48 @@
+server {
+    listen 80;
+    server_name emberfall.marktai.com;
+    include conf.d/letsencrypt_challenge.conf;
+    location / { return 301 https://emberfall.marktai.com$request_uri; }
+}
+
+server {
+    listen 443 ssl;
+    server_name emberfall.marktai.com;
+    ssl_certificate /etc/letsencrypt/live/marktai.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/marktai.com/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+    root /home/mtai/repos/marktai.com/emberfall;
+    index index.html;
+    types {
+        text/html html;
+        application/javascript js;
+        application/wasm wasm;
+        application/octet-stream pck;
+        image/png png;
+    }
+    gzip_static on;
+    add_header Cache-Control "no-cache";
+    add_header X-Content-Type-Options nosniff;
+    location = /next/play {
+        if ($http_origin != "https://emberfall.marktai.com") { return 403; }
+        proxy_pass http://127.0.0.1:18765;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 90s;
+        proxy_buffering off;
+    }
+    location = /play {
+        if ($http_origin != "https://emberfall.marktai.com") { return 403; }
+        proxy_pass http://127.0.0.1:18764;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 90s;
+        proxy_buffering off;
+    }
+    location / { try_files $uri $uri/ =404; }
+}
