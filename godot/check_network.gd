@@ -23,7 +23,7 @@ func _init():
 		return
 	var game=Run.new(777)
 	var hero=game.join()
-	game.command(hero,{seq=1,bots=3,ready=true})
+	game.command(hero,{seq=1,bots=3,rush='--rush' in OS.get_cmdline_user_args(),ready=true})
 	hero.auto=true
 	var previous={}
 	var client={}

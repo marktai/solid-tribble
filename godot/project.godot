@@ -8,7 +8,9 @@ config/features=PackedStringArray("4.5", "GL Compatibility")
 [display]
 window/size/viewport_width=960
 window/size/viewport_height=540
+window/handheld/orientation=4
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 
 [physics]
 common/physics_ticks_per_second=60

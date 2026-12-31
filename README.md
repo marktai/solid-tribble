@@ -1,6 +1,10 @@
 # Emberfall
 
-**[Play the new build](https://emberfall.marktai.com/next/)** · [Original live build](https://emberfall.marktai.com/). Choose **Host co-op**, then **Invite**, and share the generated URL before pressing **Ready**. Keep `/next/` in preview invites. The two builds use separate servers and cannot join each other's runs. Each browser needs WebGL 2. The game is public; the invite URL is not an account or an access-control system.
+**[Play Emberfall](https://emberfall.marktai.com/)** · [Preview](https://emberfall.marktai.com/next/). Choose **Host co-op**, then **Invite**, and share the generated URL before pressing **Ready**. Keep `/next/` in preview invites. The two builds use separate servers and cannot join each other's runs. Each browser needs WebGL 2. The game is public; the invite URL is not an account or an access-control system.
+
+Skill, Dodge and Fire stack vertically on mobile. Preview changes since promotion: each map node has one to three noncrossing exits. Single paths continue after three seconds. Each clear includes a 1.4-second celebration before rewards or results. With no visible target, Fire follows your movement or last facing unless you aim manually. Hero and enemy attacks roll 85–100% of maximum damage before mitigation; environmental hazards stay fixed.
+
+**Give item (preview):** Before choosing your personal upgrade, tap **Give item**, select gear and tap a teammate to confirm. Each player can send one copy per stage, including to an AI ally. The reward timer keeps running. Ironbark transfers its 12 max HP without triggering another pickup heal. Talents and party blessings cannot be sent.
 
 ## Godot 4.5.1 (current)
 
@@ -9,6 +13,7 @@ Open `godot/project.godot` in Godot 4.5.1, or run these commands from the repo r
 ```sh
 godot --path godot
 godot --headless --path godot -s simulate.gd
+godot --headless --path godot -s check_timing.gd
 godot --headless --path godot -s check_network.gd -- --campaign
 godot --headless --path godot -- --server
 ```
@@ -25,7 +30,7 @@ docker build -f deploy/Dockerfile -t emberfall-godot:local dist/runtime
 
 Set `GODOT` to the absolute editor executable if needed. The container only runs the simulation; it publishes WebSocket port 9101 on `127.0.0.1:18764`. Serve `dist/web/` over HTTP(S), with `/play` upgraded and forwarded to that port. See [deployment context](deploy/CONTEXT.md) before changing production. The root `Dockerfile` is **not** the Godot deployment.
 
-See [CONTEXT.md](CONTEXT.md) for features and remaining work, [godot/CONTEXT.md](godot/CONTEXT.md) for code structure and [NETWORK.md](NETWORK.md) for the network performance audit.
+Use **Menu → Network** or F3 during multiplayer to display network timing. See [CONTEXT.md](CONTEXT.md) for features and remaining work, [godot/CONTEXT.md](godot/CONTEXT.md) for code structure and [NETWORK.md](NETWORK.md) for the network performance audit.
 
 ## Original JavaScript prototype (reference only)
 
@@ -86,35 +91,58 @@ For offline Godot play, run the project in the editor. The legacy prototype also
 
 Pick Ranger, Mage, Warden or Druid and choose zero to three bots. Three bots fill the missing roles. Click **AI off** during combat to switch on autopilot, including automatic picks after three seconds. Click again to take control. A fallen hero returns next encounter if someone survives. A wipe ends the run.
 
-Nine stages span three regions. Survive two minutes of increasing pressure, then clear an elite wave or defeat the Gatekeeper, Oracle or Ash King in stages 3, 6 or 9. There is no deadline on the finale. The party recovers 12 HP every 30 seconds during the assault. Heroes and enemies collide; dodge to slip through a crowd.
+**Rush mode:** Click **Classic** in the lobby before readying up to switch to Rush. The host chooses for the party and a change clears ready checks. Rush keeps all nine stages and normal combat speed. Each assault lasts 24 seconds instead of 120, then you still clear the finale. Chests spawn every 3 seconds (2 in Vault), with kills shaving 0.1 seconds down to a 1.2-second minimum. Healing ticks every 6 seconds and route bonuses arrive at 12 seconds. One route challenge runs from 0:02 to 0:22. The timings below describe Classic.
 
-Before each stage, vote for a connected node on the seeded map. You may stay in your lane or shift one lane. Human votes only; the most votes wins, then party order breaks ties. After 25 seconds non-votes abstain; if nobody votes, take the middle lane. Hollow adds healing, Vault adds treasure, Quarry grants max health, Spire and Rift grant damage, and Shrine saves the party from one wipe. Health and damage bonuses earned at one minute persist for the run.
+Nine stages span three regions. Survive two minutes of increasing pressure, then clear an elite wave or defeat the Gatekeeper, Oracle or Ash King in stages 3, 6 or 9. Each new stage adds one enemy to regular packs and shortens the reinforcement interval by half a second. Empty arenas refill immediately. There is no deadline on the finale. The party recovers 12 HP every 30 seconds during the assault. Heroes and enemies collide; dodge to slip through a crowd.
 
-Approach a purple chest to open it, then walk over the drop to equip it. Gear belongs to the collector, stacks across stages and resets on a new run. Check **Menu → Inventory** for stack counts and effects. Common, uncommon and legendary gear have 65%, 30% and 5% odds. If someone is down, there is a 30% chance of a party revive instead. A spare revive turns into a Phoenix Egg. AI heroes split up, give humans within 185 units priority, and leave player-opened drops alone for at least five seconds.
+Before each stage, vote by clicking a gold node or its card. Each seeded map branches and merges across columns of two to five nodes. Only connected choices are available. Mint lines show the path taken; blue lines preview the next forks from your vote. Human votes only; the most votes wins, then party order breaks ties. After 25 seconds non-votes abstain; if nobody votes, take the card marked DEFAULT. Hollow adds healing, Vault adds treasure, Quarry grants max health, Spire and Rift grant damage, and Shrine saves the party from one wipe. Health and damage bonuses earned at one minute persist for the run.
+
+**Gold challenges.** At 0:10 the voted route starts an optional 42-second objective. At 1:05 a different one starts. Look for gold diamonds on the radar. Finishing spawns a gold chest somewhere on the map (80% uncommon, 20% legendary). Missing a challenge does not block progression.
+
+| Route | How to earn the chest |
+| --- | --- |
+| Hollow | Lure five enemies into the circle and kill them there. |
+| Vault | Touch three runes in sequence. |
+| Quarry | Stand on each seal for five seconds. Split up or do them one at a time. |
+| Spire | Follow the moving star for twelve seconds total. |
+| Rift | Find and kill the crowned elite. |
+| Shrine | Hold the shrine together for seven seconds. Requires two living heroes, or one when solo. |
+
+Approach a chest to open it, then walk over the drop to equip it. Gear belongs to the collector, stacks across stages and resets on a new run. Check **Menu → Inventory** for stack counts and effects. Purple chest weights are 80:20:1 for common, uncommon and legendary (79.21%, 19.80%, 0.99%). Both modes roll rarity before choosing an item uniformly within that tier. If someone is down, either chest has a 30% chance of a party revive instead. A spare revive turns into a Phoenix Egg. AI heroes split up, give humans within 185 units priority, and leave player-opened drops alone for at least five seconds.
 
 Stages start with three chests (five in Vault). New chests appear randomly across the arena every 15 seconds (10 in Vault), away from players, hazards and other loot. Each kill subtracts half a second, down to a six-second interval. Unopened chests accumulate without a count limit.
 
-The server rolls the signature effect once per basic attack, not per target. Rolling or blocking does not prime an attack. Gear and talents can modify these base stats.
+Two common drops improve secondary skills. Swift Charm adds 8% recharge speed per stack, additive with Hourglass. Rune Fang adds 10% damage per stack to Arrow fan, Fire wall burns and Flashover, Aegis, or Wild bloom. It does not increase healing or basic attack damage.
+
+Each hero has a different basic attack trigger. Only Mage rolls a random chance for its signature effect. Gear and talents can modify these base stats.
 
 | Hero | Starting HP | Damage per hit | Signature effect |
 | --- | ---: | ---: | --- |
-| Ranger | 95 | 14 | 25% Pierce: extra damage and up to three targets |
+| Ranger | 95 | 14 | Stationary basic arrows fly at 1,200 units/s and pierce up to three targets for 150% damage. Moving arrows and Arrow fan fly at 900 units/s without piercing. |
 | Mage | 80 | 25 | 25% Sunburst: area explosion and burn |
-| Warden | 155 | 29 | 30% Slam: full circle with bonus reach and damage |
-| Druid | 115 | 12 | 50% Bounce: seek a second nearby target |
+| Warden | 155 | 29 | Every third hammer swing slams in a full circle for 140% damage (180% with Momentum). The count resets each stage. |
+| Druid | 115 | 12 | Thorns seek a new living foe within 235 units of each hit. Bounce chances halve per hop: 100%, 50%, 25%, 12.5%, etc. Each hop tracks its target and retains 60% of the previous hit's base damage. |
 
-Watch for locked sniper and charger lanes, stay inside Bell rings, flank Bastions, and prioritize Menders. Bombers can explode on death and Broods split into Skitters.
+**Elevation and cover:** Green chevrons point uphill. Ground units, ordinary dodges and Charger rushes cross cliffs only at ramps. Mage blinks, enemy teleports and fliers can cross cliffs directly. Attacks cross ridges in both directions; direct hits from high ground to low ground deal 20% extra damage. Stone ruins block attacks as well as ground movement. Fire walls are magical fields, not cover.
 
-Pick one personal upgrade after each non-final clear. Every draft offers a class talent while any remain. After stage 2 a group can choose a team burst. Every living hero (at least two) must land a direct hit within the same three seconds; bursts recharge for 12 seconds. After stages 3 and 6 the party leader chooses an extra blessing. Both blessings stay active. Open Menu to review your picks.
+Charger arrows warn of a moving body hit, not instant lane damage. Sidestep or put a ruin between you and the charge. Killing an attacker cancels pending damage. Broods still split into Skitters. At half health the Gatekeeper adds expanding rings, the Oracle fires a sequence of crossing rays and the Ash King sends staggered blasts along each hero’s path.
 
-Teal cards require both named heroes, including bots. Firelink ignites Ranger arrows passing through Mage walls. Shatter lets Ranger arrows detonate Warden hammer marks (blue diamonds). Forge spreads fire with hammer hits. Druid blooms mark foes for four seconds (green flowers), even bosses: follow with arrows for Briarshot or firebolts for Wildfire. Wildfire also triggers when Bloom lands on burning targets. With Renewal, shield the Druid or bloom on the Warden to heal the entire party.
+Try Trailblazer on Ranger to set up an ally’s detonation, Crossfire or Cinder Step on Mage with Echo Stone, or Warden’s Fault Line with a teammate’s Snowglass. Druid’s first draft includes Wild Relay (70% chance multiplier per hop), Far Roots (340 range) or Steel Briars (80% damage retention). Bounces can also heal with Sap Flow or spread Bloom marks with Sporefall.
+
+Pick one personal upgrade after each non-final clear. Every draft offers a class talent while any remain. After stages 3 and 6 the party leader chooses an extra blessing. Both blessings stay active. Open Menu to review your picks.
+
+**Stage mechanics** apply regardless of the voted route. The Pass sends pincer waves. Lantern Wood heals heroes standing near green lanterns for 4 HP per second. The Gatekeeper sends expanding quakes. Glass Marsh pools slow walking heroes by 25% and grounded pursuers by 55%; dodge or fly across. Moonwell doubles skill recharge in violet circles. The Oracle fires staggered beams. Coalworks lights furnace rows in sequence with one open lane. Dodge from inside either Cinder Gate to emerge at the other. In the final stage, elite Bastions lead every third pack and one joins the Ash King.
+
+**Shared reactions work with any lineup.** Shoot or swing through a fire wall for +35% direct damage and burn. Walk through one to carry that effect for two seconds (gold sparks). Anyone hitting a Bloom-marked target heals 2 HP, once per second per attacker. Neither interaction needs a blessing.
+
+After bosses, Firelink improves fire attacks and ignites every fourth hit. Forge lets any skill share fire with nearby teammates. Wildfire burns every fifth hit and spreads fire on kills. Shatter rewards alternating attacks on a blue diamond, with more damage for handing it off. Briarbind roots foes and bursts on crowd control. Renewal heals the party on skill use, twice as much near a teammate. All six work solo too.
 
 Gold numbers show damage to enemies; red minus signs show enemy damage to the party. Green plus signs show healing and blue BLOCK labels show prevented hits. A red circle with an exclamation mark warns of an incoming attack. Dodge before its inner ring closes.
 
 - Move with WASD. Hold F to attack the nearest enemy or hold the mouse button to aim. Q or right click casts toward the pointer. Space dodges. Press Escape or tap Menu to resume or quit. Solo pauses; multiplayer continues. Confirming Quit run returns to the main menu and hands your multiplayer hero to AI immediately.
-- On a phone, landscape is recommended. Move with the left pad. Hold Fire for the nearest enemy, or drag to aim. Tap Skill for automatic targeting or drag and release; drag back to cancel. Dodge through red circles before they detonate.
-- Mage walls burn enemies. With Combustion, allied hits on burns have triple the chance to explode. Take Firelink before the boss with a mixed party and shoot arrows through the wall.
-- Warden is melee. Sweep the hammer through a 150° arc with left click, or hold F (Fire on touch) to swing automatically when enemies come within reach. Armor reduces incoming damage by 25%, rounded to whole HP. Aegis protects nearby allies and damages surrounding enemies.
+- Mobile play uses landscape. If the browser cannot lock orientation, the game rotates its view and touch coordinates instead. Touch anywhere outside the buttons to place the joystick. The white dot marks your starting point, even at the screen edge. Drag until the ring turns green to move. Lift to stop and touch again to reposition. Use another finger to hold Fire, drag Skill to aim, or Dodge.
+- Mage walls burn enemies. With Combustion, allied hits on your burns have triple the chance to explode.
+- Warden is melee. Sweep the hammer through a 150° arc with left click, or hold F (Fire on touch) to swing automatically when enemies come within reach. Walk at 60% speed during swings and 40% during Slams. Dodges retain full speed. Armor reduces incoming damage by 25%, rounded to whole HP. Aegis protects nearby allies and damages surrounding enemies.
 - Druid’s Wild bloom heals the caster and allies near the target, and roots non-boss foes. Aim it into a crowd before casting a fire wall.
 
 ## Legacy JavaScript LAN playtest

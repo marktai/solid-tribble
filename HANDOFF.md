@@ -1,10 +1,10 @@
 # Emberfall session handoff — December 31, 2026
 
-**Resume in this working tree, not a fresh clone.** The immediate job is to finish and verify the Warden balance and multiplayer position corrections, then ship the matching client/server to **preview only**. The last user request was to prepare this handoff. No deployment, commit or push was made as part of that request.
+**Resume from the latest `main` in `marktai/solid-tribble`.** The gameplay checkpoint following `5a586c0` includes the source, tests and admin dashboard. It is not a deployed release. Finish validating the Warden balance and multiplayer position corrections before shipping the matching client/server to **preview only**.
 
 ## Start here
 
-- Local checkout: `/Users/mark.tai/.codex-personal/emberfall`. GitHub: `marktai/solid-tribble`, branch `main`, last local commit `bf70c62`. Run `git status -sb` and `git diff --stat` first. Much of the working game is **uncommitted**, including untracked `godot/terrain.gd`, `timeline.gd`, `metrics.gd`, `room_names.gd`, `key_labels.gd`, `check_timing.gd`, their UIDs and `deploy/admin/`. A Git diff alone will miss these. Do not reset, clean or replace the checkout with the remote snapshot.
+- Original local checkout: `/Users/mark.tai/.codex-personal/emberfall`. Run `git status -sb` and `git log -3 --oneline` first. Preserve any newer local changes. Godot binaries, temporary test helpers and export artifacts are not part of the repository.
 - This is **Godot 4.5.1, GDScript**. Ignore the older root JavaScript game, HTML bundle, and root Node Dockerfile. Read `CONTEXT.md`, `godot/CONTEXT.md`, `NETWORK.md`, `deploy/CONTEXT.md` and `README.md`. This handoff supersedes older timing and packet descriptions until those docs are updated.
 - The user prefers autonomous implementation, short progress updates, playtesting, and live preview releases. Do not push, commit, or promote to main without an explicit request. Use `apply_patch` for edits. No repository `AGENTS.md` was found at handoff; check again if the workspace changes.
 - Original design reference: [Nathan game](https://docs.google.com/document/d/1cYd122uUJXvP1HGISwPyiiOP6ZoxHf7OZFL6ivoSUk0/edit?tab=t.z6956hjshp8l), tabs Brainstorm, AI ideas and Technical design. Later user decisions override the design draft.
@@ -32,7 +32,7 @@ The user asked for knockback on all non-boss enemies, more damage and a slower s
 
 ### 2. Finish bounded client position reconciliation
 
-The user reports jitter and wants the client position trusted within reason, including when deciding whether a hit landed. The initial patch is **not playtested or deployed**. Only a client parse check and `git diff --check` were observed after this patch. Review these changes before extending them:
+The user reports jitter and wants the client position trusted within reason, including when deciding whether a hit landed. The client parse check, timing suite (including the 40-tick Warden interval), short network check and `git diff --check` passed at checkpoint time. The new position reports still need dedicated tests and live playtesting. Review these changes before extending them:
 
 - `godot/client.gd`: `send()` predicts quantized controls before sending, keeps sending during dashes, and appends the predicted post-move local position when the clock is synchronized. `reconcile()` replays unacknowledged inputs and accumulates a render-only offset, capped at 24 units for errors up to 40 units. `_process()` decays it exponentially at rate 22/s. Large jumps should remain immediate. The camera and local actor both use `positions[player.id]`. Never mutate a received delta baseline.
 - `godot/snapshots.gd`: optional flag `0x40` adds an 8-byte tail: two unsigned 16-bit coordinates at 1/16-unit resolution and a 32-bit estimated server tick. `append_position()` mutates the packed byte array. The original 7/15-byte packets plus optional 5-byte action timing are still accepted. `VERSION` remains **4**. Old servers reject the new lengths, so deploy a matched pair. Consider version negotiation or a preview-only bump if needed; document the final format in `NETWORK.md`.

@@ -1,9 +1,12 @@
 extends Node
 
+var metrics=preload('res://metrics.gd').new()
+
 const Run=preload('res://run.gd')
 const Snapshots=preload('res://snapshots.gd')
 var listener=TCPServer.new()
 var rooms={}
+var names=preload('res://room_names.gd').new()
 var clients=[]
 var room_code=RegEx.new()
 var max_rooms=4
@@ -22,10 +25,29 @@ func _ready():
 func connect_player(client,msg):
 	var code=msg.get('room','')
 	if msg.get('version')!=Snapshots.VERSION or not code is String or not room_code.search(code): return 'Invalid room or version'
+	var watching=msg.get('watch')==true
+	if msg.get('create')==true and not watching: code=names.generate(rooms)
+	var alias=code
 	if not rooms.has(code):
+		for existing in rooms:
+			if rooms[existing].alias==code:
+				code=existing
+				break
+	if not rooms.has(code):
+		if watching: return 'Game ended'
+		if not names.valid(code): code=names.generate(rooms)
 		if rooms.size()>=max_rooms: return 'Server full'
-		rooms[code]={game=Run.new(),slots=[],baseline={}}
+		rooms[code]={public_code=code,alias=alias,watchers=[],game=Run.new(),slots=[],baseline={}}
+		rooms[code].game.online=true
 	var room=rooms[code]
+	if watching:
+		if room.watchers.size()>=4: return 'Spectator seats full'
+		client.slot={socket=client.socket,last_sent=-1,watch=true}
+		client.game=room.game
+		client.watching=room
+		room.watchers.append(client.slot)
+		client.socket.send_text(JSON.stringify({watch=true,room=code}))
+		return ''
 	var slot=null
 	for member in room.slots:
 		if member.token==msg.get('token',''):
@@ -44,11 +66,14 @@ func connect_player(client,msg):
 	slot.hero.input={}
 	client.slot=slot
 	client.game=room.game
-	client.socket.send_text(JSON.stringify({id=slot.hero.id,token=slot.token}))
+	client.socket.send_text(JSON.stringify({room=code,id=slot.hero.id,token=slot.token}))
 	return ''
 
 func disconnect_player(client):
 	clients.erase(client)
+	if client.has('watching'):
+		client.watching.watchers.erase(client.slot)
+		return
 	if client.slot==null or client.slot.socket!=client.socket: return
 	var slot=client.slot
 	slot.socket=null
@@ -71,6 +96,11 @@ func poll_client(client):
 	if socket.get_ready_state()!=WebSocketPeer.STATE_OPEN: return
 	for packet in mini(8,socket.get_available_packet_count()):
 		var data=socket.get_packet()
+		if client.has('watching'):
+			if socket.was_string_packet() and data.size()<64:
+				var request=JSON.parse_string(data.get_string_from_utf8())
+				if request is Dictionary and request.get('resync')==true: client.slot.last_sent=-1
+			continue
 		if data.size()>1024:
 			socket.close(1008,'Invalid command')
 			return
@@ -87,7 +117,12 @@ func poll_client(client):
 				socket.close(1008,reason)
 				return
 		elif client.slot.socket==socket:
-			if msg.get('resync')==true: client.slot.last_sent=-1
+			if msg.has('ping'):
+				var now=Time.get_ticks_msec()
+				if now>=client.get('sync_after',0) and msg.ping is float:
+					client.sync_after=now+500
+					socket.send_text(JSON.stringify({pong=msg.ping,tick=client.game.state.tick}))
+			elif msg.get('resync')==true: client.slot.last_sent=-1
 			elif client.game.state.phase!='fight': client.game.command(client.slot.hero,msg)
 
 func broadcast(room,state):
@@ -96,7 +131,7 @@ func broadcast(room,state):
 	var refresh=not previous or previous.phase!=state.phase or state.tick%120==0
 	var full=PackedByteArray()
 	var changes=PackedByteArray()
-	for slot in room.slots:
+	for slot in room.slots+room.watchers:
 		var socket=slot.socket
 		if not socket or socket.get_ready_state()!=WebSocketPeer.STATE_OPEN or socket.get_current_outbound_buffered_amount()>=32768: continue
 		if not current: current=Snapshots.capture(state)
@@ -107,9 +142,10 @@ func broadcast(room,state):
 	room.baseline=current
 
 func _physics_process(_delta):
+	var started=Time.get_ticks_usec()
 	if listener.is_connection_available():
 		var stream=listener.take_connection()
-		if clients.size()<max_rooms*4+8:
+		if clients.size()<max_rooms*8+8:
 			stream.set_no_delay(true)
 			var socket=WebSocketPeer.new()
 			socket.inbound_buffer_size=16384
@@ -128,9 +164,11 @@ func _physics_process(_delta):
 				slot.hero.bot=true
 				slot.hero.offline=false
 		if not room.slots:
+			for viewer in room.watchers: viewer.socket.close(1008,'Game ended')
 			rooms.erase(code)
 			continue
 		room.game.tick()
 		state=room.game.state
 		if state.tick%(2 if state.phase=='fight' else 6)!=0: continue
 		broadcast(room,state)
+	metrics.record(started,rooms,max_rooms)

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Emberfall · Server watch</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0e1020;color:#f3f1ff;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{max-width:1120px;margin:auto;padding:36px 26px}header,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding-bottom:22px;border-bottom:1px solid #333950}header strong{font:700 21px Georgia,serif;letter-spacing:3px;color:#ffdf91}a{color:#85e8d1;text-decoration:none}a:hover{text-decoration:underline}h1{font-size:32px;letter-spacing:-1px;margin:28px 0 18px}h2{font-size:20px;margin:0}p,small,footer{color:#adb6d2}p{margin:5px 0}small{font-size:13px}section{margin:20px 0 34px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.totals{grid-template-columns:repeat(4,minmax(0,1fr))}article{border:1px solid #323955;background:#171b30;padding:20px;border-radius:14px}.totals article{padding:16px 20px}b{font-size:26px;line-height:1.4;display:block}em{font-size:13px;font-style:normal;color:#aab6cf;font-weight:500}.tag{font:600 12px ui-monospace,monospace;letter-spacing:.05em;color:#82f4cb;background:#193635;padding:6px 10px;border-radius:6px}.warn{color:#ffd883;background:#403024}.charts{margin:22px 0 10px}.stats{border-top:1px solid #333950;margin:14px 0 0;padding-top:12px}svg{display:block;width:100%;height:54px;margin:8px 0}.empty{border:1px dashed #464e6c;padding:40px;text-align:center;color:#a7b0ce;border-radius:14px;grid-column:1/-1}.hero{margin:14px 0 0;display:grid;grid-template-columns:92px 1fr 76px;align-items:center;gap:10px}.hero small:last-child{text-align:right}meter{width:100%;height:14px}meter::-webkit-meter-optimum-value{background:#74ddc8}footer{font-size:13px;margin-top:32px;line-height:1.9}#rooms{margin-top:14px}#stamp{font-family:ui-monospace,monospace;font-size:12px}#status{color:#85e8d1}button{font:inherit;cursor:pointer;background:#242941;color:#d6defb;border:1px solid #444d70;border-radius:6px;padding:6px 12px}@media(max-width:730px){main{padding:20px 14px}.grid{grid-template-columns:1fr}.totals,.charts{grid-template-columns:1fr 1fr}article{padding:16px}.totals article{padding:12px}b{font-size:22px}h1{font-size:28px}header strong{font-size:18px}}
+.actions{display:flex;gap:10px;margin-top:16px;align-items:center}.actions a{font-weight:600;background:#273552;border-radius:6px;padding:7px 14px}.actions .join{background:#85e8d1;color:#11162b}.actions small{margin-left:auto}h2{overflow-wrap:anywhere}
+</style>
+<main>
+<header><strong>✦ EMBERFALL</strong><span><a href="/">Play live ↗</a>　<a href="/next/">Play preview ↗</a></span></header>
+<div class="line"><h1>Server watch</h1><div id="stamp"><span id="status">Connecting…</span>　<span id="clock"></span></div></div>
+<section class="grid totals" id="totals"></section>
+<section class="grid" id="services"></section>
+<div class="line"><h2>Live games</h2><button id="refresh">Refresh</button></div>
+<section id="rooms" class="grid"></section>
+<footer>Public, read-only · Updates every 2 seconds. Charts show up to 2 minutes since opening this page.<br>CPU: 100% = one logical core. Memory: container working set, excluding inactive file cache. Network: container traffic.<br>Public multiplayer lobbies accept players until the run starts. Watch without joining, up to four spectators per room. Solo games run on the device.</footer>
+</main>
+<script>
+const hosts=[{path:'live',title:'Live',history:[]},{path:'preview',title:'Preview',history:[]}]
+const element=id=>document.getElementById(id)
+const numeric=(value,digits=0)=>Number.isFinite(value)?value.toFixed(digits):'—'
+const duration=seconds=>[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(part=>String(part).padStart(2,'0')).join(':')
+const phases={lobby:'Lobby',route:'Route vote',fight:'Combat',reward:'Upgrades',team:'Party blessing',chorus:'Team burst',result:'Results'}
+const safe=value=>String(value??'').replace(/[^A-Za-z0-9 -]/g,'')
+function chart(host,key,color){
+  const values=host.history.map(sample=>sample[key]??0)
+  const max=Math.max(1,...values)*1.12
+  const points=values.map((value,index)=>`${60-values.length+index},${50-48*value/max}`)
+  return `<svg viewBox="0 0 60 52" preserveAspectRatio="none" aria-hidden="true"><path d="M0 10H60 M0 30H60 M0 50H60" stroke="#343a53" fill="none"/><polyline points="${points.join(' ')}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/><circle cx="59" cy="${50-48*values.at(-1)/max}" r=".8" fill="${color}"/></svg>`
+}
+function service(host){
+  const data=host.data
+  if(!data)return `<article><div class="line"><h2>${host.title}</h2><span class="tag warn">STALE</span></div><p>No fresh sample. Retrying…</p></article>`
+  return `<article><div class="line"><h2>${host.title}</h2><span class="tag">● ONLINE</span></div>
+    <p>${data.rooms.length} / ${numeric(data.capacity)} rooms · Up ${duration(data.uptime)}</p>
+    <div class="grid charts"><div><small>CPU load</small><b>${numeric(data.cpu,1)}%</b>${chart(host,'cpu','#fdd477')}<small>Peak ${numeric(Math.max(...host.history.map(row=>row.cpu??0)),1)}%</small></div>
+    <div><small>Memory</small><b>${numeric(data.memory,1)} <em>MiB</em></b>${chart(host,'memory','#78e8c5')}<small>Limit ${numeric(data.limit)} MiB</small></div></div>
+    <div class="line stats"><span>Simulation</span><strong>${numeric(data.hz,1)} Hz</strong><small>p95 tick ${numeric(data.p95,3)} ms</small></div>
+    <div class="line stats"><span>Traffic</span><small>↓ ${numeric(data.rx,3)} Mbps in</small><small>↑ ${numeric(data.tx,3)} Mbps out</small></div></article>`
+}
+function party({title,path,room}){
+  const phase=room.phase==='result'?(room.won?'Victory':'Defeat'):(phases[room.phase]||'Waiting')
+  const valid=/^[a-z]+-[a-z]+$/.test(room.code)
+  const url=`${path==='preview'?'/next/':'/'}?room=${encodeURIComponent(room.code)}`
+  const joinable=room.phase==='lobby'&&room.party.length<4
+  const link=(href,caption,style='')=>`<a class="${style}" href="${href}" target="_blank" rel="noopener noreferrer">${caption} ↗</a>`
+  return `<article><div class="line"><h2>${title} · ${valid?safe(room.code):'Room '+numeric(room.number)}</h2><span class="tag">${phase}</span></div>
+    <p>${room.stage?'Stage '+numeric(room.stage)+'/9 · '+safe(room.route)+' · '+duration(room.seconds):'Choosing heroes'}</p>
+    ${room.party.map(hero=>`<div class="hero"><div>${safe(hero.role)}<br><small>${safe(hero.mode)}</small></div><meter min="0" max="${numeric(hero.max)}" value="${numeric(hero.hp)}"></meter><small>${numeric(hero.hp)}/${numeric(hero.max)}</small></div>`).join('')}
+    <div class="line stats"><small>${numeric(room.enemies)} enemies</small><small>${numeric(room.kills)} slain</small><small>${numeric(room.loot)} pickups</small></div>
+    ${valid?`<div class="actions">${joinable?link(url,'Join','join'):''}${room.watchers<4?link(url+'&amp;watch=1','Watch'):''}<small>${numeric(room.watchers)} / 4 watching</small></div>`:''}</article>`
+}
+async function sample(host){
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),3500)
+  try{
+    const response=await fetch(`${host.path}/status.json`,{cache:'no-store',signal:controller.signal})
+    if(!response.ok)throw Error()
+    const data=await response.json()
+    const now=Date.parse(response.headers.get('date'))||Date.now()
+    if(!Number.isFinite(data.timestamp)||Math.abs(now/1000-data.timestamp)>10)throw Error()
+    if(host.data&&data.uptime<host.data.uptime)host.history=[]
+    host.data=data
+    if(host.history.at(-1)?.timestamp!==data.timestamp)host.history.push(data)
+    host.history=host.history.filter(point=>point.timestamp>data.timestamp-120).slice(-60)
+  }catch{host.data=null}finally{clearTimeout(timeout)}
+}
+let busy=false
+async function refresh(){
+  if(busy||document.hidden)return
+  busy=true
+  try{
+    await Promise.all(hosts.map(sample))
+    const available=hosts.filter(host=>host.data)
+    const rooms=available.flatMap(host=>host.data.rooms.map(room=>({room,title:host.title,path:host.path})))
+    const heroes=rooms.flatMap(entry=>entry.room.party)
+    const summary=[['Servers online',available.length+' / 2'],['Rooms',rooms.length],['Connected players',heroes.filter(hero=>['Player','Auto'].includes(hero.mode)).length],['AI allies',heroes.filter(hero=>hero.mode==='AI').length]]
+    element('totals').innerHTML=summary.map(([label,value])=>`<article><small>${label}</small><b>${available.length?value:'—'}</b></article>`).join('')
+    element('services').innerHTML=hosts.map(service).join('')
+    element('rooms').innerHTML=rooms.map(party).join('')||`<div class="empty">${available.length===2?'No multiplayer rooms open right now.':'No rooms reported by responding servers.'}</div>`
+    element('status').textContent=available.length===2?'● Live':'Partial or stale data'
+    element('clock').textContent=new Date().toLocaleTimeString()
+  }finally{busy=false}
+}
+element('refresh').onclick=refresh
+document.addEventListener('visibilitychange',refresh)
+setInterval(refresh,2000)
+refresh()
+</script>
+</html>

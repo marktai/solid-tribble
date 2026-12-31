@@ -1,8 +1,16 @@
 # Emberfall network performance audit
 
-Scope: Godot 4.5.1 single-room simulation and wire protocol, not the legacy JavaScript prototype. Protocol 3 is deployed under `/next/`. Keep client and server versions paired. Existing `/` rooms use the older independent backend.
+Scope: Godot 4.5.1 single-room simulation and wire protocol, not the legacy JavaScript prototype. Main and preview both use protocol 4, with independent rooms. The original protocol 3 comparison is retained below. Keep each client paired with its own server build.
 
-## Measurements
+## Protocol 4: bounded compensation and client timing
+
+- The browser samples server tick and RTT every two seconds. `timeline.gd` keeps up to eight position snapshots, adapting remote actor interpolation lag between two and six ticks. F3 or Menu → Network shows RTT, observed jitter, buffer, snapshot age and the number of local reconciliations over 25 units. These are diagnostics, not display latency measurements.
+- Local unacknowledged commands replay movement, attack animations and provisional cast visuals. The server alone rolls random effects, deals damage, and grants pickups. The client does not roll back the world. On mobile, landscape fallback, coordinate transforms and the floating stick are local.
+- Combat inputs with attack, skill or evade add a four-byte view tick and a one-byte offset to the estimated action tick. At 60 such inputs/s that adds 300 payload bytes/s/player plus occasional clock sync. WebSocket framing and TLS are not included. Other inputs retain the 7/15-byte layout.
+- The online server retains at most nine ticks (150 ms) of enemy positions per room. Melee checks use past enemy positions and new projectiles advance through bounded historical segments. No enemy is resurrected; status effects and walls are evaluated in the current world. Eligible player impacts wait up to four ticks (67 ms) for a timely dodge. Solo play and bots do not use this grace window.
+- Run `godot --headless --path godot -s check_timing.gd`. A local M4 Max sample using two runs per mode, four scripted attacking players, 60 seconds per run and six ticks of simulated view lag averaged 195.3 µs/tick with compensation off vs 200.7 µs/tick on. This includes command encoding, simulation and snapshot encoding but not socket I/O, rendering or nginx. Combat outcomes can differ. It is not a measurement of production CPU, maximum capacity or heap usage.
+
+## Protocol 3 measurements
 
 Local Apple M4 Max, headless Godot, seed 777, four AI-controlled heroes. Both codecs ran the same rebalanced combat workload, 12,000 simulation ticks and 5,819 snapshot frames. Timings are medians of three p95 results. Payload bytes include the compressed snapshot header, not transport overhead, input traffic or the web download.
 

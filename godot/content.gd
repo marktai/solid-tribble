@@ -1,10 +1,12 @@
 extends RefCounted
 
+const THORN_TALENTS=['Wild Relay','Far Roots','Steel Briars']
+
 const ROLES = {
 	"Ranger": {
 		"skill": "Arrow fan",
-		"description": "Skirmisher · Fast rolls and piercing shots that can hit three foes.",
-		"passive": "Pierce", "chance": 25, "hp": 95,
+		"description": "Stop to pierce up to three foes with each basic arrow. Move or roll to reposition.",
+		"passive": "Pierce while still", "hp": 95,
 		"hit": 14,
 		"rate": 8,
 		"cd": 90,
@@ -13,13 +15,13 @@ const ROLES = {
 			"Longshot",
 			"Twinshot",
 			"Quiver",
-			"Pinning"
+			"Pinning", "Trailblazer", "Deadeye"
 		]
 	},
 	"Mage": {
 		"skill": "Fire wall",
-		"description": "Artillery · Blink through danger and ignite crowds with explosive bolts.",
-		"passive": "Sunburst", "chance": 25, "hp": 80,
+		"description": "Fire walls ignite every hero’s attacks. Walk through to carry fire for 2s.",
+		"passive": "25% Sunburst", "chance": 25, "hp": 80,
 		"hit": 25,
 		"rate": 13,
 		"cd": 135,
@@ -29,30 +31,30 @@ const ROLES = {
 			"Kindle",
 			"Flashover",
 			"Embers",
-			"Supernova"
+			"Supernova", "Crossfire", "Cinder Step"
 		]
 	},
 	"Warden": {
 		"skill": "Aegis",
-		"description": "Vanguard · Armored melee with sweeping strikes and circular slams.",
-		"passive": "Slam", "chance": 30, "hp": 155,
-		"hit": 29,
-		"rate": 15,
+		"description": "Knock back non-boss foes. Every third swing slams in a circle with double knockback.",
+		"passive": "Slam every 3rd swing", "hp": 155,
+		"hit": 36,
+		"rate": 20,
 		"cd": 132,
 		"talents": [
 			"Bastion",
 			"Titan",
 			"Aftershock",
 			"Bulwark",
-			"Momentum"
+			"Momentum", "Fault Line", "Winter Bell"
 		],
 		"reach": 100,
 		"halfArc": 1.3089969389957472
 	},
 	"Druid": {
 		"skill": "Wild bloom",
-		"description": "Support · Thorns can bounce to another foe. Bloom leaves a healing grove.",
-		"passive": "Bounce", "chance": 50, "hp": 115,
+		"description": "Thorns bounce at 100%, 50%, 25%… Anyone hitting Bloom marks can heal.",
+		"passive": "Chain bounce", "hp": 115,
 		"hit": 12,
 		"rate": 10,
 		"cd": 150,
@@ -61,7 +63,7 @@ const ROLES = {
 			"Canopy",
 			"Barbs",
 			"Regrowth",
-			"Bramble"
+			"Bramble", "Wild Relay", "Far Roots", "Steel Briars", "Sap Flow", "Sporefall"
 		]
 	}
 }
@@ -73,7 +75,7 @@ const MONSTERS={
 	'Mender': {speed=3.4,reach=240,hp=1.05,r=16,tip='Focus Menders before they heal the pack.'},
 	'Brood': {speed=2.7,reach=52,hp=1.35,r=22,tip='Brood shells split into two hatchlings.'},
 	'Blinker': {speed=3.3,reach=230,hp=0.95,r=15,tip='Blinkers teleport behind you before striking.'},
-	'Bomber': {speed=4.8,reach=65,hp=0.8,r=15,tip='Escape the blast when a Bomber dies.'},
+	'Bomber': {speed=4.8,reach=65,hp=0.8,r=15,tip='Kill a Bomber during windup to stop the blast.'},
 	'Bell': {speed=2.0,reach=120,hp=1.5,r=21,tip='Stay inside the quiet center of the red ring.'},
 	'Bastion': {speed=2.5,reach=60,hp=1.6,r=22,tip='Flank Bastions or hit them while they swing.'}
 }
@@ -81,119 +83,99 @@ const MONSTERS={
 const STAGES = [
 	{
 		"name": "The Pass",
+		"floor": "#23384d", "effect": "pincer",
 		"pack": [
 			"Imp", "Charger", "Imp"
 		],
-		"count": 4,
-		"hint": "Keep moving when the red circles appear."
+		"hint": "Pincer waves close in from opposite sides. Slip between them."
 	},
 	{
 		"name": "Lantern Wood",
+		"floor": "#183c35", "effect": "lantern", "radius": 92,
+		"sites": [Vector2(365,450),Vector2(900,245),Vector2(900,655),Vector2(1435,450)],
 		"pack": [
 			"Eye", "Sniper", "Imp", "Bomber"
 		],
-		"count": 5,
-		"hint": "Dodge across sniper lanes. Bombers explode on death."
+		"hint": "Gather by green lanterns to heal 4 HP each second."
 	},
 	{
 		"name": "The Gatekeeper",
+		"floor": "#38394c", "effect": "quake",
 		"boss": "Golem",
 		"hp": 720,
 		"pack": [
 			"Imp", "Charger", "Bastion"
 		],
-		"hint": "Dodge its ring of falling stones."
+		"hint": "Quakes ripple outward. Dodge toward the center of the rings."
 	},
 	{
 		"name": "Glass Marsh",
+		"floor": "#15434c", "effect": "marsh", "radius": 105,
+		"sites": [Vector2(465,450),Vector2(720,215),Vector2(1080,685),Vector2(1335,450),Vector2(905,390)],
 		"pack": [
 			"Wisp", "Brood", "Mender", "Eye"
 		],
-		"count": 5,
-		"hint": "Focus Menders first. Brood shells release hatchlings."
+		"hint": "Blue pools slow ground enemies more than you. Dodge across them."
 	},
 	{
 		"name": "Moonwell",
+		"floor": "#272e58", "effect": "well", "radius": 105,
+		"sites": [Vector2(465,450),Vector2(900,225),Vector2(900,675),Vector2(1335,450)],
 		"pack": [
 			"Eye", "Blinker", "Wisp", "Bell"
 		],
-		"count": 6,
-		"hazard": "rain",
-		"hint": "Watch for falling stars."
+		"hint": "Stand in violet moonwells to recharge your skill twice as fast."
 	},
 	{
 		"name": "The Oracle",
+		"floor": "#352953", "effect": "prism",
 		"boss": "Oracle",
 		"hp": 1150,
 		"pack": [
 			"Wisp", "Mender", "Sniper", "Blinker"
 		],
-		"hint": "Sidestep its lines of starlight."
+		"hint": "Star beams fire in sequence. Step into a lane after it flashes."
 	},
 	{
 		"name": "Coalworks",
+		"floor": "#393533", "effect": "furnace",
 		"pack": [
 			"Brute", "Bastion", "Bomber", "Brood", "Charger"
 		],
-		"count": 6,
-		"hazard": "rain",
-		"hint": "Brutes hit hard. Keep your distance."
+		"hint": "Furnace rows ignite in waves. Find the gap between vents."
 	},
 	{
 		"name": "Cinder Gate",
+		"floor": "#222b48", "effect": "gate", "radius": 68,
+		"sites": [Vector2(475,450),Vector2(1325,450)],
 		"pack": [
 			"Eye", "Bell", "Mender", "Sniper", "Charger", "Blinker"
 		],
-		"count": 7,
-		"hazard": "cross",
-		"hint": "Move diagonally out of the fire lanes."
+		"hint": "Dodge inside a cyan gate to warp to its twin across the arena."
 	},
 	{
 		"name": "The Ash King",
+		"floor": "#30243e", "effect": "guard",
 		"boss": "King",
 		"hp": 1950,
 		"pack": [
 			"Imp", "Eye", "Bastion", "Bomber", "Bell", "Brood"
 		],
-		"hint": "Save a dodge for the King’s second phase."
+		"hint": "Royal guards lead every third pack. Expect an elite with the King."
 	}
 ]
 
-const PAIRS = {
-	"Firelink": [
-		"Mage",
-		"Ranger"
-	],
-	"Shatter": [
-		"Ranger",
-		"Warden"
-	],
-	"Briarshot": [
-		"Ranger",
-		"Druid"
-	],
-	"Forge": [
-		"Warden",
-		"Mage"
-	],
-	"Wildfire": [
-		"Druid",
-		"Mage"
-	],
-	"Renewal": [
-		"Druid",
-		"Warden"
-	]
-}
+const REACTIONS=['Firelink','Shatter','Briarbind','Forge','Wildfire','Renewal']
 
-const CHORUSES = [
-	"Overdrive",
-	"Lifeline",
-	"Thunderclap"
-]
 
 const RARITIES = ['Common','Uncommon','Legendary']
 const TREASURE = {
+	'Swift Charm': {tier=0,icon='SC',hint='+8% secondary skill recharge speed per stack.'},
+	'Rune Fang': {tier=0,icon='RF',hint='+10% secondary skill damage per stack.'},
+	'Quicklace': {tier=0,icon='QL',hint='Direct hits shave 1 tick per stack off dodge recharge.'},
+	'Snowglass': {tier=1,icon='SG',hint='+25% damage per stack against rooted or slowed foes.'},
+	'Echo Stone': {tier=1,icon='ES',hint='Hits in a grove or fire wall echo for 12 per stack in an area.'},
+	'Venom Crown': {tier=2,icon='VC',hint='Mark foes on hit. On death release 45 damage per stack.'},
 	'Flywheel': {tier=0,icon='FW',hint='+10% basic attack speed per stack.'},
 	'Windstep': {tier=0,icon='WS',hint='+7% run speed per stack.'},
 	'Ironbark': {tier=0,icon='IB',hint='+12 max HP and heal 12 on pickup.'},
@@ -207,6 +189,15 @@ const TREASURE = {
 	'Phoenix Egg': {tier=2,icon='PE',hint='Each egg revives you once at half HP.'},
 	'Revive': {tier=2,icon='+',hint='Revive downed allies now. If none remain, keep an egg.'},
 	'Aurora': {tier=2,icon='AU',hint='Casting your skill shields the party for 1s per stack.'}
+}
+
+const TRIALS={
+	'Hollow': {title='Soul harvest',hint='Kill 5 enemies inside the ring',radius=205,goal=5},
+	'Vault': {title='Rune relay',hint='Touch 3 runes in order',radius=52,goal=3},
+	'Quarry': {title='Twin seals',hint='Hold both seals 5s each · split or take turns',radius=92,goal=600},
+	'Spire': {title='Star ferry',hint='Stay with the moving star for 12s',radius=115,goal=720},
+	'Rift': {title='Bounty',hint='Slay the crowned elite',radius=45,goal=1},
+	'Shrine': {title='Rally',hint='Gather inside the shrine for 7s',radius=138,goal=420}
 }
 
 const ROUTES = {
@@ -251,9 +242,14 @@ const ROUTES = {
 }
 
 const GIFTS = {
-	"Overdrive": "Everyone deals 50% more direct damage for 4 seconds.",
-	"Lifeline": "Heal every living hero for 12 HP and shield them for 1 second.",
-	"Thunderclap": "Strike all enemies for 36 damage and root non-bosses for 2 seconds.",
+	'Trailblazer': 'Arrow fan marks enemies for 3s. The next basic arrow or allied hit detonates each mark for 24 area damage.',
+	'Deadeye': 'Each enemy pierced increases that arrow’s remaining damage by 50%.',
+	'Crossfire': 'Cast two perpendicular fire walls instead of one.',
+	'Cinder Step': 'Blink leaves a burning wall at your starting point for 3 seconds.',
+	'Fault Line': 'Slam roots non-boss enemies for 2 seconds. Hits from anyone can exploit the roots.',
+	'Winter Bell': 'Aegis slows enemies it hits for 4 seconds. Your hammer deals 40% more to slowed enemies.',
+	'Sap Flow': 'Each successful thorn bounce heals the most injured living hero for 3 HP.',
+	'Sporefall': 'Your bounced thorns spread Bloom marks for 4s, enabling Barbs and party combos.',
 	"Power": "Deal 35% more direct damage.",
 	"Tempo": "Fire basic attacks 25% faster.",
 	"Heart": "Gain 40 maximum health and heal 40.",
@@ -272,13 +268,16 @@ const GIFTS = {
 	"Embers": "Your burns tick for 9 damage instead of 5.",
 	"Supernova": "Firebolts hitting burning targets splash 14 damage onto nearby enemies.",
 	"Titan": "Increase hammer reach from 100 to 140 units.",
-	"Aftershock": "Every third hammer swing creates a 36-damage shockwave around you.",
+	"Aftershock": "Add 36 damage to Slam’s single circular hit.",
 	"Bulwark": "Aegis also heals everyone it shields for 12 HP.",
-	"Momentum": "Add 15 percentage points to your hammer’s Slam chance.",
+	"Momentum": "Slam deals 180% of basic damage instead of 140%. Still every third swing.",
 	"Canopy": "Expand Wild bloom’s radius from 145 to 220 units.",
 	"Barbs": "Thorns deal 60% more damage to enemies marked by Wild bloom.",
 	"Regrowth": "Every fifth thorn hit restores 6 HP to the most injured living hero.",
 	"Bramble": "Thorns splash 10 damage onto other enemies within 100 units.",
+	"Wild Relay": "Raise chain odds from 100 / 50 / 25% to 100 / 70 / 49%. Each later chance is 70% of the last.",
+	"Far Roots": "Thorns can find their next target within 340 units instead of 235.",
+	"Steel Briars": "Each bounce keeps 80% of the previous hit’s base damage instead of 60%.",
 	"Haste": "Move 22% faster.",
 	"Focus": "Reduce skill cooldown by 30%.",
 	"Execution": "Deal 60% more direct damage below 35% enemy health.",
@@ -286,12 +285,12 @@ const GIFTS = {
 	"Reprisal": "Your dodge damages nearby enemies.",
 	"Siphon": "Recover 2 HP on every sixth direct hit.",
 	"Frost": "Direct hits slow non-boss enemies by 35%.",
-	"Firelink": "Allied arrows passing through a fire wall ignite and deal double damage.",
-	"Shatter": "A hammer hit primes a foe for 3s. An arrow detonates the mark for 35 area damage.",
-	"Briarshot": "Arrow hits on bloom-marked enemies fire a 28-damage burst and extend roots. Once per second per foe.",
-	"Forge": "Hammer strikes on burning enemies deal 30 area damage and spread the burn. Once per second per foe.",
-	"Wildfire": "Firebolts on bloom marks or blooms on burning foes erupt for 45 area damage. Once per second per foe.",
-	"Renewal": "Shield a Druid with Aegis or heal a Warden with Bloom to heal the whole party for 12. Once every 4s.",
+	"Firelink": "Every fourth direct hit ignites. All fire-imbued hits deal double damage instead of +35%.",
+	"Shatter": "Any hit marks for 3s. The next distinct attack bursts for 20 damage, or 35 from a teammate. Once per foe per second.",
+	"Briarbind": "Every fifth hit roots non-bosses. Hit rooted or slowed foes for a 28 damage burst once per foe per second.",
+	"Forge": "Casting any skill imbues you and nearby allies with fire for 2s. Attacks deal +35% and burn.",
+	"Wildfire": "Every fifth hit burns. Killing a burning foe blasts nearby enemies for 30 and spreads the fire.",
+	"Renewal": "Any skill heals the party for 6, or 12 with an ally nearby. Once every 4s for the party.",
 	"Rally": "Everyone attacks 25% faster.",
 	"Concord": "Everyone recharges their skill 20% faster.",
 	"Sanctuary": "Everyone gains 35 maximum health and heals fully.",

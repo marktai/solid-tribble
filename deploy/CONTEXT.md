@@ -2,18 +2,18 @@
 
 Last verified December 30, 2026. Read this before changing the live service. The active game is Godot, **not** the root Node Dockerfile. There are two game containers behind one shared nginx instance. Never take the whole Compose stack down to update this game.
 
-## Preview vs. previous release
+## Preview vs. main
 
-| | Current preview | Previous release |
+| | Current preview | Main |
 |---|---|---|
 | Browser / WebSocket | `/next/` and `/next/play` | `/` and `/play` |
-| Protocol | 3, binary controls and deltas | 1, full snapshots |
-| Container / image | `emberfall-loot`, `emberfall-godot:wire3` | `emberfall-godot`, `emberfall-godot:v2` |
+| Protocol | 4, binary controls and deltas | 4, binary controls and deltas |
+| Container / image | `emberfall-loot`, `emberfall-godot:preview-gifts` | `emberfall-godot`, `emberfall-godot:live-ridges` |
 | Host loopback | 18765 | 18764 |
 | Deployment under `~/repos/emberfall/` | `preview/` | root |
 | Web under `~/repos/marktai.com/frontend/` | `emberfall/next/` | `emberfall/` |
 
-**Current source targets the preview.** For the preview follow the procedure below using `~/repos/emberfall/preview/` for staging, `/next/` for static assets and WSS, and `emberfall-loot` as the container name. Start with `NAME=emberfall-loot BIND_PORT=18765 sh run.sh "$tag"`. Never direct a preview upload to the root release. The engine binaries in both staging directories were initially hard-linked; use atomic replacement, not in-place writes, when upgrading them. Check connections on the corresponding port. Both run independently; changing one does not require stopping the other.
+**Current source targets the preview.** From `~/repos/emberfall/`, stage the Linux pack in `metrics-release/preview/` and build the tagged image from there. Per owner instruction, replace the preview even during games: `docker rm -f emberfall-loot` then `NAME=emberfall-loot BIND_PORT=18765 METRICS_PATH=$HOME/repos/marktai.com/frontend/emberfall/admin/preview sh metrics-release/run.sh "$tag"`. Mirror the pack to `preview/runtime/` and source to `preview/source/`. Publish matching Web files only to `/next/`. Verify `/admin/preview/status.json`, `/admin/` and a browser room on `/next/play`. Never force-stop the root release or overwrite its files. Use atomic replacement for shared engine binaries.
 
 ## Request path
 
@@ -38,7 +38,9 @@ ss -tn state established sport = :18764
 
 `18764` is WebSocket-only: plain HTTP probes there cause handshake errors. A quiet release container may have empty logs. Verify with a real browser. Reconnect slots can remain for 30 seconds after clients disappear.
 
-## Previous release procedure (substitute preview paths as above for current code)
+## Main release procedure (explicit promotion only)
+
+The pre-promotion backup is `~/repos/emberfall/rollback-20261230-234317/` and its stopped container is `emberfall-before-ridges` (restart policy disabled). Restore the matching Web files with the old server if rolling back. Always check `/admin/live/status.json` and port 18764 before replacing main. To promote a tested preview, tag its exact running image, copy only `next/index.*` into the main web directory, and mirror `preview/source/` and the Linux pack to the main deployment. Keep the two stats mounts separate.
 
 The repo source is authoritative. Host `~/repos/emberfall/` is a deployment directory, **not** a Git checkout. It has `runtime/` (Linux engine, PCK and Dockerfile), `run.sh`, `emberfall.server`, this runbook and `source/` (a snapshot of the Godot project and deployment files). The runtime PCK is copied into the image, not bind-mounted. Replacing the host PCK alone has no effect on the running process.
 
@@ -60,7 +62,7 @@ old=$(docker inspect -f '{{.Config.Image}}' emberfall-godot)
 printf 'Rollback image: %s\n' "$old"
 tag="emberfall-godot:$(date -u +%Y%m%d%H%M%S)"
 docker build -t "$tag" runtime
-docker stop emberfall-godot && docker rm emberfall-godot && sh run.sh "$tag"
+docker stop emberfall-godot && docker rm emberfall-godot && METRICS_PATH=$HOME/repos/marktai.com/frontend/emberfall/admin/live sh run.sh "$tag"
 ```
 
 4. From the build machine upload the Web export to the mounted directory. No nginx restart is needed just for assets. Do not use `--delete` on the shared frontend.
